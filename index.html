@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NASA APOD by Birthday</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; background:#f7f7f7; }
+    header { margin-bottom: 1rem; text-align:center; }
+    input[type="date"] { padding: .4rem .6rem; font-size: 1rem; }
+    button { padding: .5rem .8rem; font-size: 1rem; cursor: pointer; margin-left: .5rem; }
+    .card { margin-top: 1rem; padding: 1rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.1); background: #fff; }
+    img { max-width: 100%; border-radius: 8px; margin: .7rem 0; }
+    iframe { width: 100%; height: 480px; border: 0; border-radius: 8px; margin: .7rem 0; }
+    .meta { color:#555; font-size:.95rem; margin-top:.3rem; }
+    .error { color:#a00; margin-top:.6rem; }
+    footer { margin-top:1.5rem; color:#666; font-size:.9rem; text-align:center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NASA Astronomy Picture of the Day</h1>
+    <p>Pick your birthday (or any date after June 16, 1995).</p>
+  </header>
+
+  <div class="card">
+    <input id="date" type="date" />
+    <button id="fetchBtn">Get APOD</button>
+
+    <div id="result"></div>
+    <div id="error" class="error"></div>
+  </div>
+
+  <footer>
+    Powered by NASA APOD API.<br>
+    Replace DEMO_KEY with your own API key for higher limits: <a href="https://api.nasa.gov/" target="_blank">Get API Key</a>
+  </footer>
+
+  <script>
+    const dateInput = document.getElementById('date');
+    const btn = document.getElementById('fetchBtn');
+    const result = document.getElementById('result');
+    const errorEl = document.getElementById('error');
+
+    const MIN_DATE = '1995-06-16';
+    const today = new Date().toISOString().slice(0,10);
+    dateInput.min = MIN_DATE;
+    dateInput.max = today;
+    dateInput.value = today;
+
+    const NASA_API_KEY = 'DEMO_KEY'; // replace with your own key if needed
+
+    btn.addEventListener('click', async () => {
+      errorEl.textContent = '';
+      result.innerHTML = '<em>Loading…</em>';
+      const date = dateInput.value;
+
+      if (!date || date < MIN_DATE) {
+        errorEl.textContent = `APOD archive starts on ${MIN_DATE}.`;
+        result.innerHTML = '';
+        return;
+      }
+
+      const url = `https://api.nasa.gov/planetary/apod?api_key=${NASA_API_KEY}&date=${date}`;
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          const msg = await res.text();
+          throw new Error(`API error ${res.status}: ${msg}`);
+        }
+        const data = await res.json();
+        renderApod(data);
+      } catch (e) {
+        console.error(e);
+        if (e.message.includes("NetworkError")) {
+          errorEl.textContent = "Network error. Make sure you are online.";
+        } else if (e.message.includes("OVER_RATE_LIMIT")) {
+          errorEl.textContent = "NASA demo key limit reached. Replace DEMO_KEY with your own API key.";
+        } else {
+          errorEl.textContent = "Error: " + e.message;
+        }
+        result.innerHTML = '';
+      }
+    });
+
+    function renderApod(data) {
+      let html = `<h2>${data.title}</h2>`;
+      html += `<div class="meta"><strong>Date:</strong> ${data.date}`;
+      if (data.copyright) html += ` — <strong>Credit:</strong> ${data.copyright}`;
+      html += `</div>`;
+      if (data.media_type === 'image') {
+        html += `<img src="${data.hdurl || data.url}" alt="${data.title}"/>`;
+      } else if (data.media_type === 'video') {
+        html += `<iframe src="${data.url}" allowfullscreen></iframe>`;
+      }
+      html += `<p>${data.explanation}</p>`;
+      result.innerHTML = html;
+    }
+  </script>
+</body>
+</html>
